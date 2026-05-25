@@ -1,0 +1,8 @@
+{
+  "name": "Remix: 智审通",
+  "description": "智审通新闻评论智能审核与导向矫正系统",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

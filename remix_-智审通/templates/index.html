@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智审通 - 全栈 AI 新闻评论智能审核与舆论矫正系统</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet font-sans">
+    <style>
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 min-h-screen">
+
+    <!-- 头部区域 -->
+    <header class="bg-slate-900 text-white border-b border-slate-800 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-5 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 p-2 rounded-xl text-white">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-extrabold tracking-tight">智审通新闻舆情审核端</h1>
+                    <p class="text-xs text-slate-400 mt-0.5">全栈 Python FastAPI + SQLite + Google Gemini 1.5</p>
+                </div>
+            </div>
+            <div class="text-xs font-mono bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700 text-green-400">
+                ● Python Engine Ready
+            </div>
+        </div>
+    </header>
+
+    <!-- 主体区域 -->
+    <main class="max-w-7xl mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        <!-- 左侧抓取调控 (4 cols) -->
+        <section class="lg:col-span-4 space-y-6">
+            <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
+                <h2 class="text-sm font-semibold text-gray-900 uppercase tracking-wider mb-4 border-l-4 border-blue-600 pl-2">评论抓取中心</h2>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 mb-1">新闻页面网址 (支持公开新浪等站点)</label>
+                        <input id="newsUrl" type="url" value="https://news.sina.com.cn/c/2026-05-25/doc-imnyvmsx7728469.shtml" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 font-mono">
+                    </div>
+
+                    <div>
+                        <button onclick="toggleManualInput()" class="text-xs text-gray-500 hover:text-blue-600 flex items-center gap-1 font-medium transition-colors">
+                            <span>+ 手动填入/修改输入列表 (降级方案)</span>
+                        </button>
+                        <textarea id="manualComments" placeholder="在此粘贴，每行一条评论。若网页网络受限、反爬受阻时将自动采用该区域内容作为数据源。" class="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-mono mt-2 hidden" rows="4"></textarea>
+                    </div>
+
+                    <button onclick="runAnalysis()" id="btnAction" class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-md transition-all">
+                        抓取评论并一键 Gemini 审核
+                    </button>
+                </div>
+
+                <!-- 流程状态器 -->
+                <div id="loadingStatus" class="hidden mt-4 bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-2">
+                    <p class="text-xs text-blue-600 font-bold font-mono animate-pulse flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-blue-600 animate-ping inline-block"></span>
+                        <span id="loadingStepText">正在执行抓取进程及 Gemini 多维鉴别...</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- 分析档案 -->
+            <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col gap-3">
+                <h2 class="text-sm font-semibold text-gray-900 uppercase tracking-wider border-l-4 border-cyan-600 pl-2">过往历史档案</h2>
+                <div id="articlesList" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                    <!-- 动态装载历史 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- 右侧仪表盘与结果细则 (8 cols) -->
+        <section class="lg:col-span-8 flex flex-col gap-6">
+            
+            <!-- 统计看盘 -->
+            <div id="dashboardStats" class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm hidden grid grid-cols-1 sm:grid-cols-3 gap-6">
+                <div class="bg-slate-50 p-4 rounded-xl">
+                    <span class="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">累计判定评论条数</span>
+                    <span id="statTotal" class="text-2xl font-extrabold text-slate-800">0</span>
+                </div>
+                <div class="bg-slate-50 p-4 rounded-xl">
+                    <span class="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">最高舆情风险导向占比</span>
+                    <span id="statHighRisk" class="text-2xl font-extrabold text-red-600">0%</span>
+                </div>
+                <div class="bg-slate-50 p-4 rounded-xl">
+                    <span class="text-[10px] text-gray-400 font-bold uppercase tracking-wider block">主要情绪特征</span>
+                    <span id="statEmotion" class="text-2xl font-extrabold text-blue-600">暂无</span>
+                </div>
+            </div>
+
+            <!-- 详细评论审计成果 -->
+            <div class="space-y-4">
+                <h2 class="text-sm font-semibold text-gray-950 uppercase tracking-widest border-l-4 border-blue-600 pl-2">审核归档清单</h2>
+                <div id="detailsContainer" class="space-y-4">
+                    <div class="bg-white rounded-2xl p-8 border border-gray-200 text-center text-gray-400">
+                        请输入您需要抓取和分析的新闻公网评论，一键触发全自动大模型鉴判定级。
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 发起申诉与人工二次修正 Modal 模拟及 JS 支撑 -->
+    <script>
+        const API_BASE = "";
+
+        function toggleManualInput() {
+            const el = document.getElementById("manualComments");
+            el.classList.toggle("hidden");
+        }
+
+        async function loadHistoricalArticles() {
+            try {
+                const res = await fetch(`${API_BASE}/api/articles`);
+                if (res.ok) {
+                    const list = await res.json();
+                    const container = document.getElementById("articlesList");
+                    container.innerHTML = "";
+                    if (list.length === 0) {
+                        container.innerHTML = `<p class="text-xs text-gray-400 py-4 text-center">暂无历史归档</p>`;
+                        return;
+                    }
+
+                    list.forEach(item => {
+                        container.innerHTML += `
+                            <button onclick="loadArticleDetail('${item.id}')" class="w-full text-left p-2.5 bg-gray-50 hover:bg-gray-100 border border-gray-100 hover:border-gray-200 rounded-xl text-xs block transition-all">
+                                <p class="font-bold text-gray-700 truncate">${item.title}</p>
+                                <span class="text-[10px] text-gray-400 font-mono">${item.commentsCount}条评论 | 高危:${item.highRiskCount}</span>
+                            </button>
+                        `;
+                    });
+                }
+            } catch(e) { console.error("Archive fetch error:", e); }
+        }
+
+        async function runAnalysis() {
+            const url = document.getElementById("newsUrl").value;
+            const manualText = document.getElementById("manualComments").value;
+            
+            if(!url) {
+                alert("请输入新闻页面 URL 地址");
+                return;
+            }
+
+            const btn = document.getElementById("btnAction");
+            const loading = document.getElementById("loadingStatus");
+            btn.disabled = true;
+            loading.classList.remove("hidden");
+
+            try {
+                const res = await fetch(`${API_BASE}/api/fetch_comments`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        url: url,
+                        manualComments: manualText
+                    })
+                });
+
+                if(res.ok) {
+                    const data = await res.json();
+                    renderArticle(data.article);
+                    loadHistoricalArticles();
+                } else {
+                    alert("爬虫或模型组件调用受困，请重试。");
+                }
+            } catch(e) {
+                alert("网络错漏，请检查后端运行状态！");
+            } finally {
+                btn.disabled = false;
+                loading.classList.add("hidden");
+            }
+        }
+
+        async function loadArticleDetail(id) {
+            try {
+                const res = await fetch(`${API_BASE}/api/review/${id}`);
+                if(res.ok) {
+                    const data = await res.json();
+                    renderArticle(data);
+                }
+            } catch(e) { console.error("Load detail error:", e); }
+        }
+
+        function renderArticle(art) {
+            const details = document.getElementById("detailsContainer");
+            details.innerHTML = "";
+
+            if(!art.comments || art.comments.length === 0) {
+                details.innerHTML = `<p class="text-sm py-8 text-gray-400 text-center bg-white rounded-2xl border">未抓取到哪怕一条评论内容。</p>`;
+                return;
+            }
+
+            // 装载统计看板
+            const statCard = document.getElementById("dashboardStats");
+            statCard.classList.remove("hidden");
+            document.getElementById("statTotal").innerText = art.comments.length;
+            
+            const highRiskCount = art.comments.filter(c => c.riskLevel === 'high').length;
+            const highRiskPct = Math.round((highRiskCount / art.comments.length) * 100);
+            document.getElementById("statHighRisk").innerText = `${highRiskPct}%`;
+
+            // 获取优势情绪
+            const emCounts = {};
+            art.comments.forEach(c => emCounts[c.emotion] = (emCounts[c.emotion] || 0) + 1);
+            let dominantEmotion = "中性";
+            let topSize = 0;
+            for(let key in emCounts) {
+                if(emCounts[key] > topSize) {
+                    topSize = emCounts[key];
+                    dominantEmotion = key;
+                }
+            }
+            document.getElementById("statEmotion").innerText = dominantEmotion;
+
+            art.comments.forEach(com => {
+                const isHigh = com.riskLevel === 'high';
+                const isMid = com.riskLevel === 'middle';
+                const isLowConfidence = com.confidence < 70;
+
+                details.innerHTML += `
+                    <div class="bg-white rounded-2xl border p-5 shadow-sm space-y-4 border-l-4 ${isHigh ? 'border-l-red-500' : isMid ? 'border-l-amber-500' : 'border-l-emerald-500'} relative">
+                        ${isLowConfidence ? `
+                            <span class="absolute right-4 top-4 bg-red-100 border border-red-200 text-red-700 text-[10px] font-bold px-2 py-0.5 rounded-full animate-pulse">待人工复核</span>
+                        ` : ''}
+
+                        <div class="flex flex-wrap items-center gap-2 text-xs">
+                            <span class="text-gray-400 font-mono">#${com.id.slice(-5)}</span>
+                            <span class="font-extrabold px-2 py-0.5 rounded ${isHigh ? 'bg-red-100 text-red-800' : isMid ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${isHigh ? '高风险' : isMid ? '中风险' : '低风险'}</span>
+                            <span class="bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full">情感:${com.emotion}</span>
+                            <span class="bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded">标签:${com.explanation}</span>
+                            <span class="text-[11px] font-mono text-gray-400 ml-auto">置信率:${com.confidence}%</span>
+                        </div>
+
+                        <div class="bg-gray-50 border border-gray-100 p-3.5 rounded-xl text-xs">
+                            <span class="text-[10px] text-gray-400 font-bold block mb-1">评论原件:</span>
+                            <p class="text-gray-800 font-medium">${com.originalText}</p>
+                        </div>
+
+                        ${com.rewrittenText && (com.rewrittenText !== com.originalText) ? `
+                            <div class="bg-emerald-50/50 border border-emerald-100 p-3.5 rounded-xl text-xs">
+                                <span class="text-[10px] text-emerald-700 font-bold block mb-1">导向矫正修正建议 (AI)：</span>
+                                <p class="text-slate-800 italic font-semibold">“${com.rewrittenText}”</p>
+                            </div>
+                        ` : ''}
+
+                        <div class="border-t border-gray-100 pt-3 flex justify-end gap-4 text-xs font-bold text-blue-600">
+                            <button onclick="mockAudit('${art.id}', '${com.id}', '${com.originalText}')" class="hover:text-blue-800 flex items-center gap-1">人工会审修改</button>
+                            ${!com.appealed ? `<button onclick="mockAppeal('${art.id}', '${com.id}', '${com.originalText}')" class="text-gray-400 hover:text-red-600 font-medium">发起错判申诉</button>` : `<span class="text-teal-600">已提起纠错申诉</span>`}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function mockAudit(artId, comId, originText) {
+            const risk = prompt("拟重定风险等级 (low, middle, high):", "low");
+            const emo = prompt("拟重定情感标签 (正面, 中性, 消极, 极端偏激):", "中性");
+            const rewrite = prompt("纠纠偏建议发言建议案内容:", originText);
+            const explanation = prompt("修改定型短签为:", "人工会审修订");
+
+            if(!risk || !emo || !rewrite) return;
+
+            fetch(`${API_BASE}/api/review/update`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    articleId: artId,
+                    commentId: comId,
+                    riskLevel: risk,
+                    emotion: emo,
+                    rewrittenText: rewrite,
+                    explanation: explanation
+                })
+            }).then(r => {
+                if(r.ok) {
+                    alert("人工会审校准成功！");
+                    loadArticleDetail(artId);
+                }
+            });
+        }
+
+        function mockAppeal(artId, comId, originText) {
+            const reason = prompt("请输入申诉维权的逻辑根据（抗辩由由）：");
+            if(!reason) return;
+
+            fetch(`${API_BASE}/api/appeal`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    newsId: artId,
+                    commentId: comId,
+                    commentText: originText,
+                    reason: reason
+                })
+            }).then(r => {
+                if(r.ok) {
+                    alert("申诉工单立案成功！");
+                    loadArticleDetail(artId);
+                }
+            });
+        }
+
+        // 默认初始化装载
+        loadHistoricalArticles();
+    </script>
+</body>
+</html>
